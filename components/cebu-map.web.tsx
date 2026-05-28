@@ -1,10 +1,9 @@
 import L from 'leaflet';
-import React, { useEffect } from 'react';
-import { MapContainer, Marker, Polygon, Polyline, Popup, TileLayer } from 'react-leaflet';
+import { useEffect, useRef, useState } from 'react';
+import { MapContainer, Marker, Polygon, Polyline, Popup, TileLayer, useMap } from 'react-leaflet';
 import { StyleSheet, View } from 'react-native';
 import { SharedLocation } from '../hooks/use-location-sharing';
 
-// Fix for default marker icon in Leaflet
 delete (L.Icon.Default.prototype as any)._getIconUrl;
 L.Icon.Default.mergeOptions({
   iconRetinaUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-icon-2x.png',
@@ -16,9 +15,53 @@ interface CebuMapProps {
   sharedLocations?: Record<string, SharedLocation>;
   activeRoute?: string;
   showBoundary?: boolean;
+  zoomLevel?: number;
+  flyTo?: { lat: number; lng: number } | null;
 }
 
-export function CebuMap({ sharedLocations, activeRoute = 'Select Route', showBoundary = true }: CebuMapProps) {
+// Inner component that has access to the map instance
+function MapController({ zoomLevel, flyTo }: { zoomLevel?: number; flyTo?: { lat: number; lng: number } | null }) {
+  const map = useMap();
+  const prevZoom = useRef<number | undefined>(undefined);
+
+  useEffect(() => {
+    if (zoomLevel !== undefined && zoomLevel !== prevZoom.current) {
+      prevZoom.current = zoomLevel;
+      map.setZoom(zoomLevel);
+    }
+  }, [zoomLevel, map]);
+
+  useEffect(() => {
+    if (flyTo) {
+      map.flyTo([flyTo.lat, flyTo.lng], 14, { duration: 1.2 });
+    }
+  }, [flyTo, map]);
+
+  return null;
+}
+
+export function CebuMap({ sharedLocations, activeRoute = 'Select Route', showBoundary = true, zoomLevel, flyTo }: CebuMapProps) {
+  // Resolve local asset URLs for use inside Leaflet divIcon HTML strings
+  // We use a simple approach: import the assets as module URLs (webpack/metro handles this on web)
+  const [iconUris, setIconUris] = useState({
+    driver: '',
+    student: '',
+    defaultProfile: '',
+  });
+
+  useEffect(() => {
+    // On web, require() returns the hashed asset URL directly
+    try {
+      const driverUrl = (require('../assets/images/driver_icon.png') as any);
+      const studentUrl = (require('../assets/images/student_icon.jpg') as any);
+      const defaultUrl = (require('../assets/images/default_System_Profile.jpg') as any);
+      setIconUris({
+        driver: typeof driverUrl === 'string' ? driverUrl : driverUrl?.uri || '',
+        student: typeof studentUrl === 'string' ? studentUrl : studentUrl?.uri || '',
+        defaultProfile: typeof defaultUrl === 'string' ? defaultUrl : defaultUrl?.uri || '',
+      });
+    } catch (_) {}
+  }, []);
   // Load Leaflet CSS dynamically
   useEffect(() => {
     const link = document.createElement('link');
@@ -188,7 +231,9 @@ export function CebuMap({ sharedLocations, activeRoute = 'Select Route', showBou
         zoom={9}
         style={{ height: '100%', width: '100%' }}
         scrollWheelZoom={true}
+        zoomControl={false}
       >
+        <MapController zoomLevel={zoomLevel} flyTo={flyTo} />
         <TileLayer
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
           url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
@@ -233,63 +278,46 @@ export function CebuMap({ sharedLocations, activeRoute = 'Select Route', showBou
 
         {/* Shared Location Markers */}
         {sharedLocations && Object.entries(sharedLocations).map(([id, location]) => {
-          // For Google profile pictures, try to load them, but have a solid fallback
-          // Google photos work when opened directly but may have CORS issues when embedded
           const userName = location.userName || 'User';
-          const userInitial = userName.charAt(0).toUpperCase();
-          
-          // Create a marker with either the photo or a colored circle with initial
-          let markerHtml;
-          
-          if (location.userPhotoURL && location.userPhotoURL.includes('googleusercontent.com')) {
-            // For Google photos, use background-image which handles CORS better
+          const role = location.userRole || 'anonymous';
+
+          // Determine marker image based on role and photo
+          let markerHtml: string;
+
+          if (location.userPhotoURL) {
+            // Has a profile photo — show it with a role-colored border
+            const borderColor = role === 'driver' ? '#F56476' : role === 'student' ? '#007AFF' : '#8E8E93';
+            const photoSrc = location.userPhotoURL;
+            const userInitial = userName.charAt(0).toUpperCase();
             markerHtml = `
-              <div style="
-                width: 40px; 
-                height: 40px; 
-                border-radius: 50%; 
-                border: 3px solid #F56476; 
-                background: white url('${location.userPhotoURL}') center/cover no-repeat; 
-                box-shadow: 0 2px 8px rgba(0,0,0,0.3);
-              "></div>`;
-          } else if (location.userPhotoURL) {
-            // For other photo URLs, use img tag
+              <div style="width:44px;height:44px;border-radius:50%;overflow:hidden;border:3px solid ${borderColor};background:white;box-shadow:0 2px 8px rgba(0,0,0,0.3);">
+                <img src="${photoSrc}" style="width:100%;height:100%;object-fit:cover;"
+                  onerror="this.parentElement.innerHTML='<div style=\\'width:100%;height:100%;background:${borderColor};display:flex;align-items:center;justify-content:center;color:white;font-weight:bold;font-size:18px;\\'>${userInitial}</div>';" />
+              </div>`;
+          } else if (role === 'driver') {
             markerHtml = `
-              <div style="width: 40px; height: 40px; border-radius: 50%; overflow: hidden; border: 3px solid #F56476; background: white; box-shadow: 0 2px 8px rgba(0,0,0,0.3);">
-                <img 
-                  src="${location.userPhotoURL}" 
-                  style="width: 100%; height: 100%; object-fit: cover;" 
-                  onerror="this.parentElement.innerHTML='<div style=\\'width:100%;height:100%;background:#F56476;display:flex;align-items:center;justify-content:center;color:white;font-weight:bold;font-size:18px;\\'>${userInitial}</div>';" 
-                />
+              <div style="width:44px;height:44px;border-radius:50%;overflow:hidden;border:3px solid #F56476;background:white;box-shadow:0 2px 8px rgba(0,0,0,0.3);">
+                <img src="${iconUris.driver}" style="width:100%;height:100%;object-fit:cover;" />
+              </div>`;
+          } else if (role === 'student') {
+            markerHtml = `
+              <div style="width:44px;height:44px;border-radius:50%;overflow:hidden;border:3px solid #007AFF;background:white;box-shadow:0 2px 8px rgba(0,0,0,0.3);">
+                <img src="${iconUris.student}" style="width:100%;height:100%;object-fit:cover;" />
               </div>`;
           } else {
-            // Fallback: Use a default silhouette icon (similar to profile screen)
-            // Using a simple SVG silhouette that matches the default profile picture style
-            const silhouetteSvg = `data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23666'%3E%3Cpath d='M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z'/%3E%3C/svg%3E`;
-            
+            // Guest / anonymous — default system profile
             markerHtml = `
-              <div style="
-                width: 40px; 
-                height: 40px; 
-                border-radius: 50%; 
-                border: 3px solid #F56476; 
-                background: white; 
-                box-shadow: 0 2px 8px rgba(0,0,0,0.3);
-                display: flex;
-                align-items: center;
-                justify-content: center;
-                overflow: hidden;
-              ">
-                <img src="${silhouetteSvg}" style="width: 24px; height: 24px; opacity: 0.7;" />
+              <div style="width:44px;height:44px;border-radius:50%;overflow:hidden;border:3px solid #8E8E93;background:white;box-shadow:0 2px 8px rgba(0,0,0,0.3);">
+                <img src="${iconUris.defaultProfile}" style="width:100%;height:100%;object-fit:cover;" />
               </div>`;
           }
 
           const customIcon = L.divIcon({
             html: markerHtml,
             className: 'custom-marker',
-            iconSize: [40, 40],
-            iconAnchor: [20, 20],
-            popupAnchor: [0, -20]
+            iconSize: [44, 44],
+            iconAnchor: [22, 22],
+            popupAnchor: [0, -22],
           });
 
           return (
@@ -301,6 +329,9 @@ export function CebuMap({ sharedLocations, activeRoute = 'Select Route', showBou
               <Popup>
                 <div style={{ textAlign: 'center', padding: '5px' }}>
                   <strong>{userName}</strong>
+                  <div style={{ fontSize: '12px', color: '#8E8E93', marginTop: '2px' }}>
+                    {role === 'driver' ? '🚌 Driver' : role === 'student' ? '🎓 Student' : '👤 Guest'}
+                  </div>
                 </div>
               </Popup>
             </Marker>

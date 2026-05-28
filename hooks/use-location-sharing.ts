@@ -7,13 +7,14 @@ export interface SharedLocation {
   userId: string;
   userName: string;
   userPhotoURL?: string | null;
+  userRole?: 'student' | 'driver' | 'anonymous';
   latitude: number;
   longitude: number;
   timestamp: number;
   isSharing: boolean;
 }
 
-export function useLocationSharing(userId: string, userName?: string, userPhotoURL?: string | null) {
+export function useLocationSharing(userId: string, userName?: string, userPhotoURL?: string | null, userRole?: 'student' | 'driver' | 'anonymous') {
   const [isSharing, setIsSharing] = useState(false);
   const [sharedLocations, setSharedLocations] = useState<Record<string, SharedLocation>>({});
   const [error, setError] = useState<string | null>(null);
@@ -166,6 +167,7 @@ export function useLocationSharing(userId: string, userName?: string, userPhotoU
           userId,
           userName: userName || 'User',
           userPhotoURL: userPhotoURL || null,
+          userRole: userRole || 'anonymous',
           latitude: location.coords.latitude,
           longitude: location.coords.longitude,
           timestamp: Date.now(),
@@ -192,6 +194,7 @@ export function useLocationSharing(userId: string, userName?: string, userPhotoU
             userId,
             userName: userName || 'User',
             userPhotoURL: userPhotoURL || null,
+            userRole: userRole || 'anonymous',
             latitude: location.coords.latitude,
             longitude: location.coords.longitude,
             timestamp: Date.now(),

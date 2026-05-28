@@ -1,12 +1,13 @@
 import { DriverIcon, LocationIcon, LogoutIcon, StudentIcon } from '@/components/icons';
 import { ProfileIcon } from '@/components/profile-icon';
 import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
 import { Toast } from '@/components/toast';
 import { useAuth } from '@/hooks/useAuth';
 import { usePathname, useRouter } from 'expo-router';
-import React, { useState } from 'react';
-import { Image, Modal, ScrollView, StyleSheet, TextInput, TouchableOpacity, View } from 'react-native';
+import { useState } from 'react';
+import { Dimensions, Image, Modal, ScrollView, StyleSheet, TextInput, TouchableOpacity, View } from 'react-native';
+
+const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 
 export default function ProfileScreen() {
   const { user, signOut, linkWithEmail, linkWithGoogle } = useAuth();
@@ -96,7 +97,15 @@ export default function ProfileScreen() {
   };
 
   return (
-    <ThemedView style={styles.container}>
+    <View style={styles.root}>
+      {/* Full background — stretch shows the whole image, no cropping */}
+      <Image
+        source={require('@/assets/images/bg_profile.png')}
+        style={styles.backgroundImage}
+        resizeMode="stretch"
+      />
+      <View style={styles.overlay} />
+
       <Toast 
         message={toastMessage}
         type={toastType}
@@ -390,14 +399,27 @@ export default function ProfileScreen() {
           </View>
         </View>
       </Modal>
-    </ThemedView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+  },
+  backgroundImage: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    width: SCREEN_WIDTH,
+    height: SCREEN_HEIGHT,
+  },
+  overlay: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: 'rgba(0, 0, 0, 0.35)',
+  },
   container: {
     flex: 1,
-    backgroundColor: '#F2F2F7',
   },
   topBar: {
     flexDirection: 'row',
@@ -405,7 +427,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: 20,
     paddingVertical: 12,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: 'rgba(255,255,255,0.92)',
     borderBottomWidth: 1,
     borderBottomColor: '#E5E5EA',
     gap: 15,
@@ -490,6 +512,28 @@ const styles = StyleSheet.create({
     height: 90,
     borderRadius: 45,
   },
+  roleIconBadge: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: '#fff',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginTop: -12,
+    marginBottom: 8,
+    borderWidth: 2,
+    borderColor: '#F56476',
+    overflow: 'hidden',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.15,
+    shadowRadius: 4,
+  },
+  roleIconImg: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+  },
   avatarText: {
     fontSize: 36,
     fontWeight: 'bold',
@@ -498,12 +542,12 @@ const styles = StyleSheet.create({
   nameText: {
     fontSize: 22,
     fontWeight: 'bold',
-    color: '#1C1C1E',
+    color: '#fff',
     marginBottom: 5,
   },
   emailText: {
     fontSize: 14,
-    color: '#8E8E93',
+    color: 'rgba(255,255,255,0.75)',
   },
   section: {
     marginBottom: 20,
@@ -511,14 +555,14 @@ const styles = StyleSheet.create({
   sectionTitle: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#8E8E93',
+    color: 'rgba(255,255,255,0.7)',
     textTransform: 'uppercase',
     marginBottom: 8,
     paddingHorizontal: 5,
     letterSpacing: 0.5,
   },
   card: {
-    backgroundColor: '#fff',
+    backgroundColor: 'rgba(255,255,255,0.92)',
     borderRadius: 12,
     padding: 16,
     shadowColor: '#000',
@@ -627,7 +671,7 @@ const styles = StyleSheet.create({
   },
   footerText: {
     fontSize: 12,
-    color: '#8E8E93',
+    color: 'rgba(255,255,255,0.6)',
     textAlign: 'center',
   },
   modalOverlay: {
